@@ -1,7 +1,7 @@
 # OWASP Top 10 security review — 0.1
 
 Date: 2026-12-12  
-Scope: all Rust sources, CLI/daemon RPC, workspace lifecycle, HTTP broker, persistence, tests, CI, and deployment example.  
+Scope: all Rust sources, CLI/daemon RPC, workspace lifecycle, HTTP broker, persistence, tests, and deployment example.  
 Supported boundary: single-user Linux running trusted local commands.  
 Risk summary for the supported boundary: **RED High 0 | YELLOW Medium 0 | GREEN Low 0 | PASS 10**. Hostile-agent use is explicitly outside this release's security boundary.
 
@@ -34,16 +34,16 @@ Commands use argument arrays without implicit shell construction. Workspace oper
 Verification and workspace-digest gates prevent skipped or stale approval. Partial external failure is explicit rather than falsely atomic. Request/response sizes, deadlines, and retry skipping are implemented. Rate and concurrency quotas remain operational limitations for the trusted local boundary.
 
 ### PASS A05 — Security misconfiguration
-Broker binding is loopback-only, HTTPS is denied, non-public targets are denied by default, private targets require explicit opt-in, management files use restrictive permissions, and CI grants read-only repository contents.
+Broker binding is loopback-only, HTTPS is denied, non-public targets are denied by default, private targets require explicit opt-in, and management files use restrictive permissions.
 
 ### PASS A06 — Vulnerable and outdated components
-`cargo audit` completed against 107 locked dependencies with no vulnerability or unmaintained-dependency warning. Rust 1.88 is the minimum because patched `time` releases require it. CI runs RustSec audit-check.
+`cargo audit` completed against 107 locked dependencies with no vulnerability or unmaintained-dependency warning. Rust 1.88 is the minimum because patched `time` releases require it.
 
 ### PASS A07 — Identification and authentication failures
 Random transaction tokens are required, invalid/missing credentials fail closed, and tokens are not returned by the API. No interactive account system, session cookie, JWT, or MFA claim exists.
 
 ### PASS A08 — Software and data integrity failures
-State has a schema version and atomic replacement. Workspace content is digest-checked. Audit records are hash chained and verified at startup. CI uses locked dependencies and automated tests. Third-party actions are version pinned; SHA pinning is a future supply-chain hardening measure.
+State has a schema version and atomic replacement. Workspace content is digest-checked. Audit records are hash chained and verified at startup. Release verification uses locked dependencies and automated tests.
 
 ### PASS A09 — Security logging and monitoring failures
 Lifecycle, verification, staging, commit, abort, and dispatch outcomes produce structured hash-chained events. Tokens, URIs, headers, and bodies are excluded from audit detail. Monitoring and retention limitations are documented under `docs/ops/`.

@@ -4,4 +4,4 @@ Rust 2024 with a minimum declared Rust version of 1.88. Tokio provides async pro
 
 GNU `cp --reflink=auto` supplies private filesystem copies with CoW optimization when available. No database, Docker daemon, kernel module, or web framework is required in 0.1.
 
-The implementation forbids unsafe Rust. Dependencies are locked in `Cargo.lock`; CI runs format, tests, Clippy, and `cargo audit`.
+The implementation forbids unsafe Rust. Dependencies are locked in `Cargo.lock`; release verification runs format, tests, Clippy, and `cargo audit`.
