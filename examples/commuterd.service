@@ -1,0 +1,18 @@
+[Unit]
+Description=Commuter transaction daemon
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/commuterd
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.commuter /path/to/workspace-parent
+UMask=0077
+
+[Install]
+WantedBy=default.target
