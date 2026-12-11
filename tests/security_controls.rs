@@ -11,7 +11,9 @@ fn audit_tampering_is_detected() {
     let temporary = tempfile::tempdir().expect("temporary directory");
     let path = temporary.path().join("audit.jsonl");
     let mut audit = AuditLog::open(&path).expect("open audit");
-    audit.append(None, "test", serde_json::json!({"approved":true})).expect("append event");
+    audit
+        .append(None, "test", serde_json::json!({"approved":true}))
+        .expect("append event");
     let original = std::fs::read_to_string(&path).expect("read audit");
     std::fs::write(&path, original.replace("true", "false")).expect("tamper audit");
     assert!(AuditLog::open(&path).is_err());
@@ -37,7 +39,10 @@ async fn broker_rejects_missing_and_invalid_credentials_and_connect() {
     let address = std::fs::read_to_string(home.join("broker.addr")).expect("broker address");
     for (request, expected) in [
         ("GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n", "HTTP/1.1 407"),
-        ("GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\nProxy-Authorization: Basic d3Jvbmc6\r\n\r\n", "HTTP/1.1 403"),
+        (
+            "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\nProxy-Authorization: Basic d3Jvbmc6\r\n\r\n",
+            "HTTP/1.1 403",
+        ),
         ("CONNECT example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n", "HTTP/1.1 405"),
     ] {
         let mut stream = TcpStream::connect(&address).await.expect("connect broker");

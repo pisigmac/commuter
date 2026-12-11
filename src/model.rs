@@ -65,19 +65,39 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
-        Self { version: 1, transactions: BTreeMap::new() }
+        Self {
+            version: 1,
+            transactions: BTreeMap::new(),
+        }
     }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum Request {
-    Begin { name: String, workspace: PathBuf, allow_hosts: Vec<String>, allow_private: bool },
-    Run { id: Uuid, args: Vec<String> },
-    Verify { id: Uuid, args: Vec<String> },
-    Commit { id: Uuid },
-    Abort { id: Uuid },
-    Status { id: Uuid },
+    Begin {
+        name: String,
+        workspace: PathBuf,
+        allow_hosts: Vec<String>,
+        allow_private: bool,
+    },
+    Run {
+        id: Uuid,
+        args: Vec<String>,
+    },
+    Verify {
+        id: Uuid,
+        args: Vec<String>,
+    },
+    Commit {
+        id: Uuid,
+    },
+    Abort {
+        id: Uuid,
+    },
+    Status {
+        id: Uuid,
+    },
     List,
     Ping,
 }
@@ -92,11 +112,21 @@ pub struct Response {
 
 impl Response {
     pub fn success<T: Serialize>(value: T) -> Self {
-        Self { ok: true, protocol: crate::PROTOCOL_VERSION, data: serde_json::to_value(value).ok(), error: None }
+        Self {
+            ok: true,
+            protocol: crate::PROTOCOL_VERSION,
+            data: serde_json::to_value(value).ok(),
+            error: None,
+        }
     }
 
     pub fn failure(error: impl Into<String>) -> Self {
-        Self { ok: false, protocol: crate::PROTOCOL_VERSION, data: None, error: Some(error.into()) }
+        Self {
+            ok: false,
+            protocol: crate::PROTOCOL_VERSION,
+            data: None,
+            error: Some(error.into()),
+        }
     }
 }
 

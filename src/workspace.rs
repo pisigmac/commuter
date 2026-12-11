@@ -8,14 +8,23 @@ use std::process::Command;
 
 pub fn create_transaction_workspace(source: &Path, id: uuid::Uuid) -> Result<(PathBuf, PathBuf)> {
     let source = validate_source(source)?;
-    let parent = source.parent().ok_or_else(|| CommuterError::Workspace("workspace has no parent".into()))?;
-    let name = source.file_name().and_then(|v| v.to_str()).ok_or_else(|| CommuterError::Workspace("workspace name is not valid UTF-8".into()))?;
+    let parent = source
+        .parent()
+        .ok_or_else(|| CommuterError::Workspace("workspace has no parent".into()))?;
+    let name = source
+        .file_name()
+        .and_then(|v| v.to_str())
+        .ok_or_else(|| CommuterError::Workspace("workspace name is not valid UTF-8".into()))?;
     let workspace = parent.join(format!(".commuter-{name}-{id}.work"));
     let backup = parent.join(format!(".commuter-{name}-{id}.backup"));
     if workspace.exists() || backup.exists() {
         return Err(CommuterError::Workspace("transaction paths already exist".into()));
     }
-    let status = Command::new("cp").args(["-a", "--reflink=auto", "--"]).arg(&source).arg(&workspace).status()?;
+    let status = Command::new("cp")
+        .args(["-a", "--reflink=auto", "--"])
+        .arg(&source)
+        .arg(&workspace)
+        .status()?;
     if !status.success() {
         return Err(CommuterError::Workspace(format!("workspace copy failed with {status}")));
     }
@@ -29,8 +38,12 @@ pub fn digest(root: &Path) -> Result<String> {
 }
 
 fn hash_path(root: &Path, path: &Path, hasher: &mut Sha256) -> Result<()> {
-    let relative = path.strip_prefix(root).map_err(|_| CommuterError::Workspace("digest path escaped workspace".into()))?;
-    let relative = relative.to_str().ok_or_else(|| CommuterError::Workspace("workspace contains a non-UTF-8 path".into()))?;
+    let relative = path
+        .strip_prefix(root)
+        .map_err(|_| CommuterError::Workspace("digest path escaped workspace".into()))?;
+    let relative = relative
+        .to_str()
+        .ok_or_else(|| CommuterError::Workspace("workspace contains a non-UTF-8 path".into()))?;
     hash_field(hasher, relative.as_bytes());
     let metadata = std::fs::symlink_metadata(path)?;
     let mode = metadata.permissions().mode();
@@ -39,7 +52,9 @@ fn hash_path(root: &Path, path: &Path, hasher: &mut Sha256) -> Result<()> {
         hash_field(hasher, b"directory");
         let mut entries = std::fs::read_dir(path)?.collect::<std::io::Result<Vec<_>>>()?;
         entries.sort_by_key(|entry| entry.file_name());
-        for entry in entries { hash_path(root, &entry.path(), hasher)?; }
+        for entry in entries {
+            hash_path(root, &entry.path(), hasher)?;
+        }
     } else if metadata.file_type().is_symlink() {
         hash_field(hasher, b"symlink");
         let target = std::fs::read_link(path)?;
@@ -51,7 +66,9 @@ fn hash_path(root: &Path, path: &Path, hasher: &mut Sha256) -> Result<()> {
         let mut buffer = [0_u8; 128 * 1024];
         loop {
             let count = file.read(&mut buffer)?;
-            if count == 0 { break; }
+            if count == 0 {
+                break;
+            }
             hasher.update(&buffer[..count]);
         }
     } else {
@@ -76,7 +93,9 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 pub fn commit_workspace(transaction: &mut Transaction) -> Result<()> {
-    if transaction.workspace_committed { return Ok(()); }
+    if transaction.workspace_committed {
+        return Ok(());
+    }
     if !transaction.workspace.is_dir() {
         return Err(CommuterError::Workspace("private workspace is missing".into()));
     }
@@ -90,13 +109,19 @@ pub fn commit_workspace(transaction: &mut Transaction) -> Result<()> {
 }
 
 pub fn remove_private_workspace(transaction: &Transaction) -> Result<()> {
-    if transaction.workspace_committed { return Ok(()); }
-    if transaction.workspace.exists() { std::fs::remove_dir_all(&transaction.workspace)?; }
+    if transaction.workspace_committed {
+        return Ok(());
+    }
+    if transaction.workspace.exists() {
+        std::fs::remove_dir_all(&transaction.workspace)?;
+    }
     Ok(())
 }
 
 pub fn recover(transaction: &mut Transaction) -> Result<()> {
-    if transaction.workspace_committed { return Ok(()); }
+    if transaction.workspace_committed {
+        return Ok(());
+    }
     if !transaction.source.exists() && transaction.backup.exists() {
         std::fs::rename(&transaction.backup, &transaction.source)?;
         return Ok(());
