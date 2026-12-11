@@ -2,10 +2,10 @@
 
 ## 0.2 — Mandatory execution boundary
 
-- OCI/bubblewrap backend with a distinct Unix identity.
+- Complete real delegated-cgroup verification for the implemented Bubblewrap backend.
 - Network namespaces with all egress forced through the broker.
-- seccomp, capability removal, cgroup CPU/memory/PID limits, and read-only host mounts.
 - Mandatory workspace locking during digest calculation and publication.
+- Adversarial fuzzing and fault injection across the mandatory execution boundary.
 
 ## 0.3 — Protocol completion
 

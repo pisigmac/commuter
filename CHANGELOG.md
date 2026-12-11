@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Optional daemon-selected Bubblewrap execution backend with namespace UID/GID 65534 and user, PID, UTS, and IPC namespaces.
+- Minimal filesystem with only the private workspace host-writable, read-only runtime mounts, hidden source/state paths, dropped capabilities, `NoNewPrivs`, and architecture-checked seccomp filtering.
+- Mandatory delegated cgroup v2 configuration and per-transaction memory, CPU, and PID limits.
+- Parent-death, cancellation, and PID-namespace descendant cleanup with an adversarial delayed-write test.
+- Explicit trusted-only labeling for the default direct backend and daemon startup validation for isolated mode.
+- systemd 254+ delegation example, deployment preflight, and isolation/security documentation.
+
+### Security boundaries
+
+Bubblewrap execution still shares the host network namespace, and real delegated-cgroup enforcement has not been observed in the build environment. Commuter remains experimental and is not yet approved for hostile-agent execution.
+
 ## 0.1.0 — 2026-12-12
 
 ### Added
@@ -16,4 +31,4 @@
 
 ### Known limitations
 
-This release is not a hostile-agent sandbox. HTTPS, mandatory network namespaces, syscall isolation, cgroup limits, and cross-service atomicity are not implemented.
+This release is not a hostile-agent sandbox. HTTPS, mandatory network namespaces, and cross-service atomicity are not implemented. The initial direct runner has no syscall or cgroup isolation; the isolated backend is introduced under Unreleased above.
