@@ -1,0 +1,11 @@
+openapi: 3.1.0
+info:
+  title: Commuter local management API
+  version: 0.1.0
+  description: >-
+    Commuter 0.1 uses newline-delimited JSON over a Unix stream socket, not
+    HTTP. OpenAPI therefore has no representable paths. The normative protocol
+    reference is docs/api.md and the versioned serde types in src/model.rs.
+    This document records that intentional transport decision without
+    advertising fictitious HTTP endpoints.
+paths: {}
