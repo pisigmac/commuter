@@ -98,7 +98,7 @@ cargo clippy --all-targets -- -D warnings
 cargo audit
 ```
 
-See [architecture](docs/architecture.md), [security deployment](docs/deploy.md), [limitations and roadmap](docs/future-plan.md), and [operations](docs/ops/monitoring.md).
+See [pending tasks](docs/pending-tasks.md), [architecture](docs/architecture.md), [security deployment](docs/deploy.md), [limitations and roadmap](docs/future-plan.md), and [operations](docs/ops/monitoring.md).
 
 ## License
 
