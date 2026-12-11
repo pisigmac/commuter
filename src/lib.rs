@@ -6,6 +6,7 @@ pub mod broker;
 pub mod daemon;
 pub mod error;
 pub mod model;
+pub mod sandbox;
 pub mod store;
 pub mod workspace;
 

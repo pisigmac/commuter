@@ -16,6 +16,8 @@ pub enum CommuterError {
     Storage(String),
     #[error("workspace error: {0}")]
     Workspace(String),
+    #[error("sandbox error: {0}")]
+    Sandbox(String),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("JSON error: {0}")]

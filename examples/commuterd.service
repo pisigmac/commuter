@@ -1,18 +1,30 @@
 [Unit]
-Description=Commuter transaction daemon
-After=default.target
+Description=Commuter transaction daemon with Bubblewrap execution
+After=local-fs.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/commuterd
+User=commuter
+Group=commuter
+Environment=COMMUTER_HOME=/var/lib/commuter
+StateDirectory=commuter
+StateDirectoryMode=0700
+
+# systemd 254+: keep the daemon in a child cgroup so the delegated root can
+# enable domain controllers for transaction sibling cgroups.
+Delegate=cpu memory pids
+DelegateSubgroup=daemon
+ExecStartPre=/bin/sh -c 'printf "+cpu +memory +pids\n" > /sys/fs/cgroup/system.slice/commuterd.service/cgroup.subtree_control'
+ExecStart=/usr/local/bin/commuterd --execution-backend bubblewrap --cgroup-root /sys/fs/cgroup/system.slice/commuterd.service
 Restart=on-failure
 RestartSec=2
+
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=read-only
-ReadWritePaths=%h/.commuter /path/to/workspace-parent
+ProtectHome=true
+ReadWritePaths=/var/lib/commuter /srv/commuter /sys/fs/cgroup/system.slice/commuterd.service
 UMask=0077
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target

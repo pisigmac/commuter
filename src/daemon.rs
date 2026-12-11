@@ -1,6 +1,7 @@
 use crate::broker::{self, Broker};
 use crate::error::{CommuterError, Result};
 use crate::model::*;
+use crate::sandbox::{self, ExecutionConfig};
 use crate::store::Store;
 use crate::workspace;
 use std::os::unix::fs::FileTypeExt;
@@ -9,7 +10,6 @@ use std::sync::Arc;
 use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::process::Command;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -33,10 +33,19 @@ pub struct Daemon {
     paths: DaemonPaths,
     store: Arc<Mutex<Store>>,
     broker: Broker,
+    execution: ExecutionConfig,
 }
 
 impl Daemon {
     pub async fn start(root: PathBuf) -> Result<Self> {
+        Self::start_with_config(root, ExecutionConfig::direct()).await
+    }
+
+    pub async fn start_with_config(root: PathBuf, execution: ExecutionConfig) -> Result<Self> {
+        execution.validate()?;
+        if execution.backend == sandbox::ExecutionBackend::Direct {
+            tracing::warn!("direct execution backend selected; commands are trusted-only and not sandboxed");
+        }
         std::fs::create_dir_all(&root)?;
         let store = Arc::new(Mutex::new(Store::open(&root)?));
         {
@@ -68,7 +77,12 @@ impl Daemon {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&paths.broker_address, std::fs::Permissions::from_mode(0o600))?;
         }
-        Ok(Self { paths, store, broker })
+        Ok(Self {
+            paths,
+            store,
+            broker,
+            execution,
+        })
     }
 
     pub async fn serve(self) -> Result<()> {
@@ -89,8 +103,9 @@ impl Daemon {
             let (stream, _) = listener.accept().await?;
             let store = self.store.clone();
             let broker = self.broker.address;
+            let execution = self.execution.clone();
             tokio::spawn(async move {
-                if let Err(error) = handle_client(stream, store, broker).await {
+                if let Err(error) = handle_client(stream, store, broker, execution).await {
                     tracing::warn!(%error, "client request failed");
                 }
             });
@@ -98,10 +113,15 @@ impl Daemon {
     }
 }
 
-async fn handle_client(mut stream: UnixStream, store: Arc<Mutex<Store>>, broker: std::net::SocketAddr) -> Result<()> {
+async fn handle_client(
+    mut stream: UnixStream,
+    store: Arc<Mutex<Store>>,
+    broker: std::net::SocketAddr,
+    execution: ExecutionConfig,
+) -> Result<()> {
     let bytes = read_rpc(&mut stream).await?;
     let response = match serde_json::from_slice::<Request>(&bytes) {
-        Ok(request) => match execute(request, store, broker).await {
+        Ok(request) => match execute(request, store, broker, execution).await {
             Ok(value) => Response {
                 ok: true,
                 protocol: crate::PROTOCOL_VERSION,
@@ -118,7 +138,12 @@ async fn handle_client(mut stream: UnixStream, store: Arc<Mutex<Store>>, broker:
     Ok(())
 }
 
-async fn execute(request: Request, store: Arc<Mutex<Store>>, broker: std::net::SocketAddr) -> Result<serde_json::Value> {
+async fn execute(
+    request: Request,
+    store: Arc<Mutex<Store>>,
+    broker: std::net::SocketAddr,
+    execution: ExecutionConfig,
+) -> Result<serde_json::Value> {
     match request {
         Request::Ping => Ok(serde_json::json!({"service":"commuterd","protocol":crate::PROTOCOL_VERSION})),
         Request::List => {
@@ -169,16 +194,16 @@ async fn execute(request: Request, store: Arc<Mutex<Store>>, broker: std::net::S
             Ok(serde_json::to_value(redact(transaction))?)
         }
         Request::Run { id, args } => Ok(serde_json::to_value(
-            run_in_transaction(store.clone(), id, args, broker, false).await?,
+            run_in_transaction(store.clone(), id, args, broker, false, &execution).await?,
         )?),
         Request::Verify { id, args } => Ok(serde_json::to_value(
-            run_in_transaction(store.clone(), id, args, broker, true).await?,
+            run_in_transaction(store.clone(), id, args, broker, true, &execution).await?,
         )?),
         Request::Abort { id } => {
             let mut store = store.lock().await;
             let transaction = store.get(id)?.clone();
             if transaction.state != TransactionState::Open
-                && !(transaction.state == TransactionState::CommitFailed && !transaction.workspace_committed)
+                && (transaction.state != TransactionState::CommitFailed || transaction.workspace_committed)
             {
                 return Err(CommuterError::InvalidState(
                     "only an unpublished open transaction can be aborted".into(),
@@ -205,6 +230,7 @@ async fn run_in_transaction(
     args: Vec<String>,
     broker: std::net::SocketAddr,
     verify: bool,
+    execution: &ExecutionConfig,
 ) -> Result<RunResult> {
     if args.is_empty() || args[0].is_empty() {
         return Err(CommuterError::InvalidRequest("an executable is required".into()));
@@ -222,28 +248,9 @@ async fn run_in_transaction(
         guard.save()?;
         snapshot
     };
-    let proxy = format!("http://{}@{}", transaction.proxy_token, broker);
-    let mut command = Command::new(&args[0]);
-    command.args(&args[1..]).current_dir(&transaction.workspace).kill_on_drop(true);
-    command.env_clear();
-    command
-        .env(
-            "PATH",
-            std::env::var("PATH").unwrap_or_else(|_| "/usr/local/bin:/usr/bin:/bin".into()),
-        )
-        .env("HOME", &transaction.workspace)
-        .env("LANG", "C.UTF-8")
-        .env("COMMUTER_TRANSACTION_ID", id.to_string())
-        .env("HTTP_PROXY", &proxy)
-        .env("http_proxy", &proxy)
-        .env("NO_PROXY", "")
-        .env("no_proxy", "");
-    command
-        .env_remove("HTTPS_PROXY")
-        .env_remove("https_proxy")
-        .env_remove("ALL_PROXY")
-        .env_remove("all_proxy");
-    let status = command.status().await;
+    let mut prepared = sandbox::prepare(execution, &transaction, &args, broker)?;
+    let status = prepared.command().status().await;
+    drop(prepared);
     let digest = match &status {
         Ok(status) if verify && status.success() => workspace::digest(&transaction.workspace).map(Some),
         _ => Ok(None),
