@@ -17,15 +17,17 @@ Commuter 0.1 remains approved only for **experimental, single-user Linux deploym
 
 ## P0 — Required before any hostile-agent security claim
 
-### 1. Mandatory execution isolation
+### 1. Mandatory execution isolation — implemented, real-cgroup verification pending
 
-- [ ] Add an OCI or bubblewrap execution backend using a distinct, unprivileged Unix identity.
-- [ ] Mount only the intended private workspace writable; make required host resources read-only and hide transaction state and unrelated source paths.
-- [ ] Add seccomp filtering, drop capabilities, disable privilege escalation, and apply cgroup CPU, memory, and PID limits.
-- [ ] Define process-group termination so daemon shutdown or cancellation cannot leave descendant processes running.
-- [ ] Keep the direct-process backend explicitly labeled trusted-only; do not silently present it as isolated.
+- [x] Add an OCI or bubblewrap execution backend using a distinct, unprivileged Unix identity.
+- [x] Mount only the intended private workspace writable; make required host resources read-only and hide transaction state and unrelated source paths.
+- [ ] Add seccomp filtering, drop capabilities, disable privilege escalation, and apply cgroup CPU, memory, and PID limits. The controls and simulated-cgroup tests are implemented; actual delegated-kernel enforcement remains unverified in the build environment.
+- [x] Define process-group termination so daemon shutdown or cancellation cannot leave descendant processes running.
+- [x] Keep the direct-process backend explicitly labeled trusted-only; do not silently present it as isolated.
 
-**Done when:** a hostile test command cannot read the source, daemon state, or unrelated user files; cannot exceed configured resource limits; and cannot retain descendants after cancellation. Include negative tests and the exact backend configuration.
+Implementation evidence: `src/sandbox.rs`, daemon-only backend options in `src/bin/commuterd.rs`, adversarial namespace/cancellation tests, and the exact systemd configuration in `examples/commuterd.service` and `docs/deploy.md`.
+
+**Done when:** a hostile test command cannot read the source, daemon state, or unrelated user files; cannot exceed configured resource limits; and cannot retain descendants after cancellation. Include negative tests and the exact backend configuration. Filesystem/privilege/cancellation checks pass; the real CPU, memory, and PID checks in the deployment preflight must still be run and recorded.
 
 ### 2. Mandatory network isolation
 
